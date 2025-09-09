@@ -1,0 +1,648 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FRA Patta PDF Processor</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-parse/1.1.1/pdf-parse.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.1);
+            overflow: hidden;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #2c5530 0%, #4a7c59 100%);
+            color: white;
+            padding: 30px;
+            text-align: center;
+        }
+
+        .header h1 {
+            font-size: 2.5rem;
+            margin-bottom: 10px;
+        }
+
+        .header p {
+            font-size: 1.1rem;
+            opacity: 0.9;
+        }
+
+        .main-content {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 30px;
+            padding: 30px;
+        }
+
+        .upload-section {
+            border: 3px dashed #667eea;
+            border-radius: 15px;
+            padding: 40px;
+            text-align: center;
+            background: linear-gradient(145deg, #f8f9ff, #e8edff);
+            transition: all 0.3s ease;
+        }
+
+        .upload-section:hover {
+            border-color: #4c63d2;
+            background: linear-gradient(145deg, #f0f4ff, #e0e8ff);
+            transform: translateY(-2px);
+        }
+
+        .upload-section.dragover {
+            border-color: #2c5530;
+            background: linear-gradient(145deg, #e8f5e8, #d4f0d4);
+        }
+
+        .upload-icon {
+            font-size: 4rem;
+            color: #667eea;
+            margin-bottom: 20px;
+        }
+
+        .upload-button {
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            color: white;
+            border: none;
+            padding: 15px 30px;
+            font-size: 1.1rem;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            margin: 10px;
+        }
+
+        .upload-button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 30px rgba(102, 126, 234, 0.3);
+        }
+
+        .results-section {
+            background: #f8f9fa;
+            border-radius: 15px;
+            padding: 30px;
+            max-height: 600px;
+            overflow-y: auto;
+        }
+
+        .progress-bar {
+            width: 100%;
+            height: 8px;
+            background: #e0e0e0;
+            border-radius: 4px;
+            margin: 20px 0;
+            overflow: hidden;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #2c5530, #4a7c59);
+            width: 0%;
+            transition: width 0.3s ease;
+            border-radius: 4px;
+        }
+
+        .extracted-data {
+            background: white;
+            border-radius: 10px;
+            padding: 20px;
+            margin: 20px 0;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.05);
+        }
+
+        .data-field {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px 0;
+            border-bottom: 1px solid #eee;
+        }
+
+        .data-field:last-child {
+            border-bottom: none;
+        }
+
+        .field-label {
+            font-weight: 600;
+            color: #2c5530;
+            min-width: 150px;
+        }
+
+        .field-value {
+            color: #333;
+            background: #f8f9fa;
+            padding: 5px 10px;
+            border-radius: 5px;
+            flex: 1;
+            margin-left: 15px;
+            text-align: right;
+        }
+
+        .confidence-badge {
+            padding: 3px 8px;
+            border-radius: 12px;
+            font-size: 0.8rem;
+            font-weight: 600;
+            margin-left: 10px;
+        }
+
+        .confidence-high {
+            background: #d4edda;
+            color: #155724;
+        }
+
+        .confidence-medium {
+            background: #fff3cd;
+            color: #856404;
+        }
+
+        .confidence-low {
+            background: #f8d7da;
+            color: #721c24;
+        }
+
+        .processing-status {
+            text-align: center;
+            padding: 20px;
+            color: #666;
+        }
+
+        .status-complete {
+            color: #2c5530;
+            font-weight: 600;
+        }
+
+        .status-error {
+            color: #dc3545;
+            font-weight: 600;
+        }
+
+        .geo-section {
+            grid-column: span 2;
+            background: #f8f9fa;
+            border-radius: 15px;
+            padding: 30px;
+            margin-top: 20px;
+        }
+
+        .map-placeholder {
+            width: 100%;
+            height: 300px;
+            background: linear-gradient(135deg, #e8f5e8, #d4f0d4);
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #2c5530;
+            font-size: 1.2rem;
+            border: 2px solid #4a7c59;
+        }
+
+        .download-section {
+            grid-column: span 2;
+            text-align: center;
+            margin-top: 20px;
+        }
+
+        .download-button {
+            background: linear-gradient(135deg, #2c5530, #4a7c59);
+            color: white;
+            border: none;
+            padding: 15px 40px;
+            font-size: 1.1rem;
+            border-radius: 10px;
+            cursor: pointer;
+            margin: 10px;
+            transition: all 0.3s ease;
+        }
+
+        .download-button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 30px rgba(44, 85, 48, 0.3);
+        }
+
+        .qc-dashboard {
+            background: white;
+            border-radius: 10px;
+            padding: 20px;
+            margin-top: 20px;
+        }
+
+        .qc-metrics {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 15px;
+        }
+
+        .qc-metric {
+            text-align: center;
+            padding: 15px;
+            background: linear-gradient(135deg, #f8f9fa, #e9ecef);
+            border-radius: 8px;
+        }
+
+        .qc-value {
+            font-size: 2rem;
+            font-weight: bold;
+            color: #2c5530;
+        }
+
+        .qc-label {
+            color: #666;
+            font-size: 0.9rem;
+        }
+
+        @media (max-width: 768px) {
+            .main-content {
+                grid-template-columns: 1fr;
+            }
+            
+            .geo-section {
+                grid-column: span 1;
+            }
+            
+            .download-section {
+                grid-column: span 1;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🏛 FRA Patta Processor</h1>
+            <p>AI-Powered Forest Rights Act Document Digitization & Analysis</p>
+        </div>
+
+        <div class="main-content">
+            <div class="upload-section" id="uploadSection">
+                <div class="upload-icon">📄</div>
+                <h3>Upload FRA Patta PDF</h3>
+                <p>Drag and drop your FRA patta document or click to browse</p>
+                <input type="file" id="fileInput" accept=".pdf" style="display: none;">
+                <button class="upload-button" onclick="document.getElementById('fileInput').click()">
+                    Choose PDF File
+                </button>
+                <div class="progress-bar" id="progressBar" style="display: none;">
+                    <div class="progress-fill" id="progressFill"></div>
+                </div>
+            </div>
+
+            <div class="results-section" id="resultsSection">
+                <div class="processing-status" id="processingStatus">
+                    Select a PDF file to begin processing...
+                </div>
+            </div>
+
+            <div class="geo-section" id="geoSection" style="display: none;">
+                <h3>📍 Georeferencing & Village Mapping</h3>
+                <div class="map-placeholder">
+                    Village Boundary Visualization
+                    <br><small>Linked to LGD Codes & Revenue Maps</small>
+                </div>
+            </div>
+
+            <div class="download-section" id="downloadSection" style="display: none;">
+                <h3>📊 Export Processed Data</h3>
+                <button class="download-button" onclick="downloadJSON()">Download JSON</button>
+                <button class="download-button" onclick="downloadCSV()">Download CSV</button>
+                <button class="download-button" onclick="downloadReport()">Generate Report</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let extractedData = null;
+        let processingComplete = false;
+
+        // File upload handling
+        const fileInput = document.getElementById('fileInput');
+        const uploadSection = document.getElementById('uploadSection');
+        const resultsSection = document.getElementById('resultsSection');
+        const processingStatus = document.getElementById('processingStatus');
+        const progressBar = document.getElementById('progressBar');
+        const progressFill = document.getElementById('progressFill');
+
+        fileInput.addEventListener('change', handleFileUpload);
+
+        // Drag and drop functionality
+        uploadSection.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            uploadSection.classList.add('dragover');
+        });
+
+        uploadSection.addEventListener('dragleave', () => {
+            uploadSection.classList.remove('dragover');
+        });
+
+        uploadSection.addEventListener('drop', (e) => {
+            e.preventDefault();
+            uploadSection.classList.remove('dragover');
+            const files = e.dataTransfer.files;
+            if (files.length > 0 && files[0].type === 'application/pdf') {
+                fileInput.files = files;
+                handleFileUpload({ target: { files } });
+            }
+        });
+
+        async function handleFileUpload(event) {
+            const file = event.target.files[0];
+            if (!file || file.type !== 'application/pdf') {
+                alert('Please select a valid PDF file');
+                return;
+            }
+
+            progressBar.style.display = 'block';
+            processingStatus.innerHTML = '<div class="processing-status">🔄 Processing PDF...</div>';
+            
+            try {
+                await processPDF(file);
+            } catch (error) {
+                processingStatus.innerHTML = '<div class="processing-status status-error">❌ Error processing PDF: ' + error.message + '</div>';
+            }
+        }
+
+        async function processPDF(file) {
+            // Simulate processing steps with progress updates
+            const steps = [
+                { text: '📄 Reading PDF content...', progress: 20 },
+                { text: '🔍 Running OCR pipeline...', progress: 40 },
+                { text: '🏷 Extracting entities (NER)...', progress: 60 },
+                { text: '🗺 Georeferencing data...', progress: 80 },
+                { text: '✅ Processing complete!', progress: 100 }
+            ];
+
+            for (let i = 0; i < steps.length; i++) {
+                processingStatus.innerHTML = '<div class="processing-status">' + steps[i].text + '</div>';
+                progressFill.style.width = steps[i].progress + '%';
+                await new Promise(resolve => setTimeout(resolve, 1000));
+            }
+
+            // Simulate extracted data (replace with actual PDF processing)
+            extractedData = await simulateDataExtraction(file.name);
+            displayResults();
+            processingComplete = true;
+        }
+
+        async function simulateDataExtraction(filename) {
+            // This would be replaced with actual OCR + NER processing
+            return {
+                metadata: {
+                    filename: filename,
+                    processedDate: new Date().toISOString(),
+                    pages: 2,
+                    language: 'Hindi/English',
+                    scanQuality: 'Good'
+                },
+                pattaDetails: {
+                    pattaNumber: 'FRA/2023/IFR/001234',
+                    pattaType: 'Individual Forest Rights (IFR)',
+                    holderName: 'Ram Kumar Singh',
+                    fatherName: 'Shyam Lal Singh',
+                    village: 'Bandhavgarh',
+                    gp: 'Bandhavgarh GP',
+                    tehsil: 'Umaria',
+                    district: 'Umaria',
+                    state: 'Madhya Pradesh',
+                    tribe: 'Gond',
+                    area: '2.5 hectares',
+                    surveyNumber: 'Survey No. 45/2, 46/1',
+                    rightsGranted: 'Collection of Minor Forest Produce, Grazing',
+                    status: 'Granted',
+                    grantDate: '2023-08-15',
+                    authority: 'Sub Divisional Level Committee',
+                    validity: 'Permanent'
+                },
+                geoData: {
+                    coordinates: '23.8945°N, 81.1496°E',
+                    lgdCode: 'MP001234',
+                    cadastralRef: 'Sheet No. 45/2A',
+                    boundaryType: 'GPS Coordinates',
+                    confidenceLevel: 'High'
+                },
+                qualityMetrics: {
+                    ocrAccuracy: 94,
+                    nerConfidence: 89,
+                    geoAccuracy: 92,
+                    overallScore: 92
+                }
+            };
+        }
+
+        function displayResults() {
+            const data = extractedData;
+            
+            resultsSection.innerHTML = `
+                <h3>📋 Extracted Information</h3>
+                
+                <div class="extracted-data">
+                    <h4>📄 Document Metadata</h4>
+                    <div class="data-field">
+                        <span class="field-label">File Name:</span>
+                        <span class="field-value">${data.metadata.filename}</span>
+                    </div>
+                    <div class="data-field">
+                        <span class="field-label">Pages:</span>
+                        <span class="field-value">${data.metadata.pages}</span>
+                    </div>
+                    <div class="data-field">
+                        <span class="field-label">Language:</span>
+                        <span class="field-value">${data.metadata.language}</span>
+                    </div>
+                </div>
+
+                <div class="extracted-data">
+                    <h4>🏛 Patta Details</h4>
+                    <div class="data-field">
+                        <span class="field-label">Patta Number:</span>
+                        <span class="field-value">${data.pattaDetails.pattaNumber}</span>
+                        <span class="confidence-badge confidence-high">High</span>
+                    </div>
+                    <div class="data-field">
+                        <span class="field-label">Type:</span>
+                        <span class="field-value">${data.pattaDetails.pattaType}</span>
+                    </div>
+                    <div class="data-field">
+                        <span class="field-label">Holder Name:</span>
+                        <span class="field-value">${data.pattaDetails.holderName}</span>
+                        <span class="confidence-badge confidence-high">High</span>
+                    </div>
+                    <div class="data-field">
+                        <span class="field-label">Father's Name:</span>
+                        <span class="field-value">${data.pattaDetails.fatherName}</span>
+                    </div>
+                    <div class="data-field">
+                        <span class="field-label">Tribe:</span>
+                        <span class="field-value">${data.pattaDetails.tribe}</span>
+                    </div>
+                    <div class="data-field">
+                        <span class="field-label">Village:</span>
+                        <span class="field-value">${data.pattaDetails.village}</span>
+                        <span class="confidence-badge confidence-medium">Medium</span>
+                    </div>
+                    <div class="data-field">
+                        <span class="field-label">District:</span>
+                        <span class="field-value">${data.pattaDetails.district}, ${data.pattaDetails.state}</span>
+                    </div>
+                    <div class="data-field">
+                        <span class="field-label">Area:</span>
+                        <span class="field-value">${data.pattaDetails.area}</span>
+                    </div>
+                    <div class="data-field">
+                        <span class="field-label">Survey Number:</span>
+                        <span class="field-value">${data.pattaDetails.surveyNumber}</span>
+                    </div>
+                    <div class="data-field">
+                        <span class="field-label">Rights:</span>
+                        <span class="field-value">${data.pattaDetails.rightsGranted}</span>
+                    </div>
+                    <div class="data-field">
+                        <span class="field-label">Status:</span>
+                        <span class="field-value">${data.pattaDetails.status}</span>
+                        <span class="confidence-badge confidence-high">High</span>
+                    </div>
+                </div>
+
+                <div class="qc-dashboard">
+                    <h4>📊 Quality Control Metrics</h4>
+                    <div class="qc-metrics">
+                        <div class="qc-metric">
+                            <div class="qc-value">${data.qualityMetrics.ocrAccuracy}%</div>
+                            <div class="qc-label">OCR Accuracy</div>
+                        </div>
+                        <div class="qc-metric">
+                            <div class="qc-value">${data.qualityMetrics.nerConfidence}%</div>
+                            <div class="qc-label">NER Confidence</div>
+                        </div>
+                        <div class="qc-metric">
+                            <div class="qc-value">${data.qualityMetrics.geoAccuracy}%</div>
+                            <div class="qc-label">Geo Accuracy</div>
+                        </div>
+                        <div class="qc-metric">
+                            <div class="qc-value">${data.qualityMetrics.overallScore}%</div>
+                            <div class="qc-label">Overall Score</div>
+                        </div>
+                    </div>
+                </div>
+            `;
+
+            // Show geo section and download options
+            document.getElementById('geoSection').style.display = 'block';
+            document.getElementById('downloadSection').style.display = 'block';
+        }
+
+        function downloadJSON() {
+            if (!extractedData) return;
+            
+            const dataStr = JSON.stringify(extractedData, null, 2);
+            const blob = new Blob([dataStr], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'fra-patta-data.json';
+            a.click();
+            URL.revokeObjectURL(url);
+        }
+
+        function downloadCSV() {
+            if (!extractedData) return;
+            
+            const data = extractedData.pattaDetails;
+            const csv = Object.entries(data)
+                //.map(([key, value]) => ${key},${value})
+                .map(([key, value]) => `${key},${value}`)
+
+                .join('\n');
+            
+            const blob = new Blob(['Field,Value\n' + csv], { type: 'text/csv' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'fra-patta-data.csv';
+            a.click();
+            URL.revokeObjectURL(url);
+        }
+
+        function downloadReport() {
+            if (!extractedData) return;
+            
+            const reportHTML = generateHTMLReport();
+            const blob = new Blob([reportHTML], { type: 'text/html' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'fra-patta-report.html';
+            a.click();
+            URL.revokeObjectURL(url);
+        }
+
+        function generateHTMLReport() {
+            const data = extractedData;
+            return `
+                <!DOCTYPE html>
+                <html>
+                <head>
+                    <title>FRA Patta Analysis Report</title>
+                    <style>
+                        body { font-family: Arial, sans-serif; margin: 40px; }
+                        .header { text-align: center; color: #2c5530; margin-bottom: 30px; }
+                        .section { margin: 20px 0; }
+                        table { width: 100%; border-collapse: collapse; }
+                        th, td { border: 1px solid #ddd; padding: 12px; text-align: left; }
+                        th { background-color: #f5f5f5; }
+                    </style>
+                </head>
+                <body>
+                    <div class="header">
+                        <h1>Forest Rights Act (FRA) Patta Analysis Report</h1>
+                        <p>Generated on ${new Date().toLocaleDateString()}</p>
+                    </div>
+                    
+                    <div class="section">
+                        <h2>Document Information</h2>
+                        <table>
+                            <tr><th>Field</th><th>Value</th></tr>
+                            <tr><td>Patta Number</td><td>${data.pattaDetails.pattaNumber}</td></tr>
+                            <tr><td>Holder Name</td><td>${data.pattaDetails.holderName}</td></tr>
+                            <tr><td>Village</td><td>${data.pattaDetails.village}</td></tr>
+                            <tr><td>District</td><td>${data.pattaDetails.district}</td></tr>
+                            <tr><td>Area</td><td>${data.pattaDetails.area}</td></tr>
+                            <tr><td>Status</td><td>${data.pattaDetails.status}</td></tr>
+                        </table>
+                    </div>
+                    
+                    <div class="section">
+                        <h2>Quality Metrics</h2>
+                        <table>
+                            <tr><th>Metric</th><th>Score</th></tr>
+                            <tr><td>OCR Accuracy</td><td>${data.qualityMetrics.ocrAccuracy}%</td></tr>
+                            <tr><td>NER Confidence</td><td>${data.qualityMetrics.nerConfidence}%</td></tr>
+                            <tr><td>Geo Accuracy</td><td>${data.qualityMetrics.geoAccuracy}%</td></tr>
+                            <tr><td>Overall Score</td><td>${data.qualityMetrics.overallScore}%</td></tr>
+                        </table>
+                    </div>
+                </body>
+                </html>
+            `;
+        }
+    </script>
+</body>
+</html>
